@@ -5,10 +5,10 @@ import { Panel, Pill } from "./ui";
 import { InvoiceView } from "./InvoiceView";
 import { useStore } from "../lib/store";
 import { useAuth } from "../lib/auth";
+import { orderInvoicePdf } from "../lib/invoiceAnyTime";
 import type { Order } from "../lib/data";
 import { DRAFTS, cancelReopen, prepareInvoice, pricingOf, reopenOrder, sheetsDesigned } from "../lib/orders2";
 import { inr as money } from "../lib/format";
-import { downloadBlob, invoicePdf, openBlob } from "../lib/invoicePdf";
 import { ShareInvoice } from "./ShareInvoice";
 
 /** A finalized order's pricing: the invoice exactly as issued, its PDF, and the admin-only authorized edit (reopen). */
@@ -42,12 +42,15 @@ export default function OrderPricingPanel({ o, show }: { o: Order; show: (m: str
             <div><dt className="text-xs text-sub">Advance received</dt><dd className="font-bold">{money(o.paid)}</dd></div>
           </dl>
           {msg && <p role="alert" className="text-xs font-semibold text-rose-600">{msg}</p>}
+          <div className="flex flex-wrap gap-2">
+          <button data-testid="pending-invoice-pdf" onClick={() => void orderInvoicePdf(o, "download")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-bold hover:bg-brand-soft"><Download className="size-4" />Invoice PDF (draft)</button>
           {may && <button disabled={busy} onClick={() => void prepare()} data-testid="prepare-invoice" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-60"><FileText className="size-4" />{editing ? "Continue preparing the invoice" : "Prepare invoice"}</button>}
+          </div>
         </div>
       </Panel>
     );
   }
-  const pdf = async (open: boolean) => { const b = await invoicePdf(pr.snapshot, { paid: o.paid }); if (open) openBlob(b); else downloadBlob(b, `${pr.invoiceNo ?? o.id}.pdf`); };
+  const pdf = async (open: boolean) => { await orderInvoicePdf(o, open ? "open" : "download"); };
   const reopen = async () => {
     setBusy(true); setMsg("");
     const r = await reopenOrder(o, reason);

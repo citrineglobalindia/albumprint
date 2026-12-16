@@ -84,7 +84,7 @@ test("Design + Printing: multiple independent albums, dependent categories, all 
   await expect.poll(async () => (await invoicesFor(page, code)).length).toBe(1);
 
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download invoice PDF" }).click()]);
-  expect(dl.suggestedFilename()).toBe(`${inv1}.pdf`);
+  expect(dl.suggestedFilename()).toBe(`Invoice_${inv1}.pdf`);
   const pdf = readFileSync((await dl.path())!);
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   expect(pdf.length).toBeGreaterThan(3000);

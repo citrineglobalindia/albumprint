@@ -287,6 +287,7 @@ export default function Orders({ kind }: { kind?: WorkflowType } = {}) {
                         { label: "Quick view", onClick: () => setDrawer(o.id) },
                         { label: "View details", onClick: () => nav(`/orders/${o.id}`) },
                         { label: "Edit", onClick: () => openEdit(o) },
+                        { label: "Invoice PDF", hidden: !["admin", "reception", "accounts"].includes(role ?? ""), onClick: () => { void import("../lib/invoiceAnyTime").then((m) => m.orderInvoicePdf(o, "download")).then(() => show(`Invoice for ${o.id} downloaded`), (e: Error) => fail(`Could not make the invoice: ${e.message}`)); } },
                         { label: "Resume", hidden: o.hold !== "On Hold", onClick: () => resumeOneToast(o) },
                         { label: "Put On Hold", hidden: !!o.hold, onClick: () => holdOne(o) },
                         { label: "Cancel Order", danger: true, hidden: !isAdmin || o.hold === "Cancelled", onClick: () => cancelOne(o) },

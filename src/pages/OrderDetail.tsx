@@ -113,6 +113,7 @@ export default function OrderDetail() {
       <div className="mb-2 flex items-center gap-1.5 text-xs text-sub"><Link to="/orders" className="hover:underline">Orders</Link><ChevronRight className="size-3" aria-hidden /><b className="text-ink">{o.id}</b></div>
       <PageHeader title={`${o.id} · ${o.customer}`} subtitle={`${o.couple ? `${o.couple} · ` : ""}${o.event} · ${o.workflow} · due ${fmtDate(o.due)}`}>
         {(role === "admin" || role === "reception") && !o.closed && !cancelled && <OutlineButton icon={Pencil} onClick={() => setEditing(true)}>Edit order</OutlineButton>}
+        {["admin", "reception", "accounts"].includes(role ?? "") && <OutlineButton icon={Download} onClick={() => { void import("../lib/invoiceAnyTime").then((m) => m.orderInvoicePdf(o, "download")); }}>Invoice PDF</OutlineButton>}
         {o.closed && <Pill tone="slate" icon={Lock} className="!px-3 !py-1.5 !text-sm">Closed</Pill>}
         <Pill tone={cancelled ? "red" : o.hold ? "pink" : stageTone(o.stage)} dot className="!px-3 !py-1.5 !text-sm" >{cancelled ? "Cancelled" : o.hold ?? stageLabel(o.stage)}</Pill>
         {printingOnly && !locked && <PrimaryButton icon={Repeat} onClick={() => setConvert(true)}>Convert to Design + Printing</PrimaryButton>}

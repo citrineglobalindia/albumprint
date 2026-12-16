@@ -174,8 +174,10 @@ export default function OrderBuilder() {
   };
   const pdf = async (kind: "open" | "download") => {
     const s = done ? (await import("../lib/orders2")).pricingOf(done.code)?.snapshot ?? await snapshotOf() : await snapshotOf();
-    const blob = await invoicePdf(s, { preview: !done, paid });
-    if (kind === "download") downloadBlob(blob, `${done ? done.invoiceNumber : "invoice-preview"}.pdf`); else openBlob(blob);
+    const { previousBalance } = await import("../lib/invoiceAnyTime");
+    const prev = previousBalance({ customerId: d.customerId || undefined, name: s.customer?.name, phone: s.customer?.phone }, done?.code ?? reopenOf?.id);
+    const blob = await invoicePdf(s, { preview: !done, paid, previousBalance: prev });
+    if (kind === "download") downloadBlob(blob, `Invoice_${done ? done.invoiceNumber : "draft"}.pdf`); else openBlob(blob);
   };
 
   if (role && !["admin", "reception"].includes(role)) return <p className="p-8 text-sm text-sub">Only reception and admin create orders.</p>;
@@ -190,6 +192,7 @@ export default function OrderBuilder() {
         {!done && <div className="flex flex-wrap gap-2">
           <DraftMenu current={draftId} onOpen={(id) => { nav(`/orders/new?draft=${id}`); window.location.reload(); }} />
           <button onClick={() => void persist()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-[13px] font-bold hover:bg-brand-soft"><Save className="size-4" />Save draft</button>
+          {started(d) && <button data-testid="builder-invoice-pdf" title="Download the invoice as it stands now (draft until the order is finalized)" onClick={() => void pdf("download")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-[13px] font-bold hover:bg-brand-soft"><Download className="size-4" />Invoice PDF</button>}
         </div>}
       </div>
       {loaded && !done && !draftId && !started(d) && openDrafts().length > 0 && (() => { const last = openDrafts()[0]!; return (
