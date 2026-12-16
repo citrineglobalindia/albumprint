@@ -83,6 +83,7 @@ export function profitOf(o: Order) {
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const uidOf = (code: string) => ORDERS.find((o) => o.id === code)?.uid;
 const codeOf = (uid: string) => ORDERS.find((o) => o.uid === uid)?.id;
+import { labExpensePaid } from "./expenses";
 async function db() { return (await import("./db/core")).sb(); }
 
 /** Database: load labs, album lab progress and (for admin/accounts) purchase amounts. */
@@ -262,7 +263,7 @@ export function purchaseHistory(labId?: string) {
 }
 /** A lab's totals: what its bills add up to, what we paid, and what we still owe it. */
 export function labPayable(labId: string) {
-  const purchases = purchaseHistory(labId).reduce((s, p) => s + p.amount, 0), paid = LAB_PAYMENTS.filter((p) => p.labId === labId).reduce((s, p) => s + p.amount, 0);
+  const purchases = purchaseHistory(labId).reduce((s, p) => s + p.amount, 0), paid = LAB_PAYMENTS.filter((p) => p.labId === labId).reduce((s, p) => s + p.amount, 0) + labExpensePaid(labId);   // + expenses paid to the lab (Expenses)
   return { purchases: Math.round(purchases * 100) / 100, paid: Math.round(paid * 100) / 100, payable: Math.round((purchases - paid) * 100) / 100 };
 }
 /** Record a payment made to a lab (admin / accounts). */

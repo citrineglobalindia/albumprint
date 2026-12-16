@@ -23,6 +23,7 @@ const Printing = lazy(() => import("./pages/Printing"));
 const QualityControl = lazy(() => import("./pages/QualityControl"));
 const Delivery = lazy(() => import("./pages/Delivery"));
 const Payments = lazy(() => import("./pages/Payments"));
+const Expenses = lazy(() => import("./pages/Expenses"));
 const Invoices = lazy(() => import("./pages/Invoices"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Masters = lazy(() => import("./pages/Masters"));
@@ -99,6 +100,7 @@ export default function App() {
             <Route path="qc" element={page(<QualityControl />)} />
             <Route path="delivery" element={page(<Delivery />)} />
             <Route path="payments" element={page(<Payments />)} />
+            <Route path="expenses" element={page(<Expenses />)} />
             <Route path="invoices" element={page(<Invoices />)} />
             <Route path="reports" element={page(<Reports />)} />
             <Route path="masters" element={page(<Masters />)} />

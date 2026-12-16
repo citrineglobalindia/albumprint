@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, ClipboardList, Users, KanbanSquare, Palette, LayoutTemplate, Printer, ShieldCheck, Truck,
-  CreditCard, FileText, BarChart3, Boxes, UserCog, Settings, Search, Bell, CircleHelp, ChevronDown, LogOut, MonitorSmartphone, MessagesSquare, Gauge, ScrollText, FolderOpen, CheckCheck, Keyboard, Plus, UserPlus, Wallet, Clock, CornerDownLeft, Menu, X, Factory,
+  CreditCard, ReceiptIndianRupee, FileText, BarChart3, Boxes, UserCog, Settings, Search, Bell, CircleHelp, ChevronDown, LogOut, MonitorSmartphone, MessagesSquare, Gauge, ScrollText, FolderOpen, CheckCheck, Keyboard, Plus, UserPlus, Wallet, Clock, CornerDownLeft, Menu, X, Factory,
   AlarmClockCheck, Library, Paintbrush, PrinterCheck, ListChecks,
 } from "lucide-react";
 import { cx } from "./ui";
@@ -36,6 +36,7 @@ export const NAV = [
   { to: "/qc", label: "Quality Control", icon: ShieldCheck },
   { to: "/delivery", label: "Delivery", icon: Truck },
   { to: "/payments", label: "Payments", icon: CreditCard },
+  { to: "/expenses", label: "Expenses", icon: ReceiptIndianRupee },
   { to: "/invoices", label: "Invoices", icon: FileText },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/catalog", label: "Catalog & Pricing", icon: Library },

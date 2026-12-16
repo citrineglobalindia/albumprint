@@ -17,3 +17,5 @@ import { hydrateShares } from "../gradingShares";
 if (onLabs) regLabs("grading shares", hydrateShares);
 import { hydratePreviews } from "../albumPreview";
 if (onLabs) regLabs("album previews", hydratePreviews);
+import { hydrateExpenses } from "../expenses";
+if (onLabs) regLabs("expenses", hydrateExpenses);
