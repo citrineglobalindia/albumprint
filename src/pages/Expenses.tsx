@@ -1,3 +1,4 @@
+import { ExpenseCategoryPicker } from "../components/ExpenseCategoryPicker";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertCircle, CheckCircle2, FileText, IndianRupee, Paperclip, Plus, Receipt, Scale, Trash2, Wallet } from "lucide-react";
@@ -184,8 +185,7 @@ export default function Expenses() {
             {err && <div role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-600">{err}</div>}
             <div className="grid gap-x-3 sm:grid-cols-2">
               <Field label="Date" required><input aria-label="Expense date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
-              <Field label="Category" required hint="Pick one or type a new category"><input aria-label="Category" list="expense-cats" className={inputCls} value={f.category} maxLength={60} onChange={(e) => setF({ ...f, category: e.target.value })} />
-                <datalist id="expense-cats">{expenseCategories().map((c) => <option key={c} value={c} />)}</datalist></Field>
+              <Field label="Category" required><ExpenseCategoryPicker value={f.category} onChange={(category) => setF({ ...f, category })} onToast={show} /></Field>
               <Field label="Paid to (vendor / payee)" required={!f.labId}><input aria-label="Paid to" list="expense-payees" className={inputCls} value={f.payee} maxLength={120} placeholder="e.g. Sri Balaji Papers" onChange={(e) => setF({ ...f, payee: e.target.value })} />
                 <datalist id="expense-payees">{knownPayees().map((c) => <option key={c} value={c} />)}</datalist></Field>
               <Field label="Lab (optional)" hint="Counts as paid to this lab"><select aria-label="Lab" className={inputCls} value={f.labId} onChange={(e) => setF({ ...f, labId: e.target.value })}><option value="">Not a lab</option>{LABS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>

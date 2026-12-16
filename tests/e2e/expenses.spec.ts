@@ -14,7 +14,7 @@ test("accounts records expenses: vendor payment with receipt, GST and transactio
   // 1. a paid vendor payment with a receipt
   await page.getByRole("button", { name: "Add expense" }).click();
   const f = page.getByTestId("expense-form");
-  await f.getByLabel("Category").fill("Vendor payment");
+  await f.getByLabel("Category").selectOption("Vendor payment");
   await f.getByLabel("Paid to").fill("Sri Balaji Papers");
   await f.getByLabel("Amount").fill("10000");
   await f.getByLabel("GST", { exact: true }).fill("1800");
@@ -36,7 +36,10 @@ test("accounts records expenses: vendor payment with receipt, GST and transactio
 
   // 2. a pending bill with a custom category, overdue
   await page.getByRole("button", { name: "Add expense" }).click();
-  await f.getByLabel("Category").fill("Studio cleaning");
+  await f.getByLabel("Category").selectOption({ label: "➕ Other – name it & save…" });
+  await f.getByLabel("New category name").fill("Studio cleaning");
+  await f.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(f.getByLabel("Category")).toHaveValue("Studio cleaning");
   await f.getByLabel("Paid to").fill("CleanCo");
   await f.getByLabel("Amount").fill("2500");
   await f.getByRole("radio", { name: "Pending (to pay)" }).click();
@@ -46,14 +49,16 @@ test("accounts records expenses: vendor payment with receipt, GST and transactio
   const row2 = t.getByRole("row").filter({ hasText: "CleanCo" });
   await expect(row2).toContainText("Overdue");
   await expect(page.getByTestId("expenses-total")).toHaveText("₹14,300");
+  // the new category is saved and offered next time
+  await page.getByRole("button", { name: "Add expense" }).click();
+  await expect(f.getByLabel("Category").locator("option", { hasText: "Studio cleaning" })).toHaveCount(1);
+  await f.getByRole("button", { name: "Manage" }).click();
+  await expect(f.getByTestId("saved-categories")).toContainText("Studio cleaning");
+  await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("tab", { name: /Overdue/ }).click();
   await expect(t.getByRole("row").filter({ hasText: "Sri Balaji Papers" })).toHaveCount(0);
   await page.getByRole("tab", { name: /^All/ }).click();
 
-  // the custom category is offered next time
-  await page.getByRole("button", { name: "Add expense" }).click();
-  await expect(f.locator('datalist#expense-cats option[value="Studio cleaning"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "Cancel" }).click();
 
   // 3. mark it paid
   await row2.getByRole("button", { name: "Mark paid" }).click();
@@ -96,7 +101,7 @@ test("an expense paid to a lab counts as paid to that lab", async ({ page }) => 
   await page.getByRole("button", { name: "Add expense" }).click();
   const f = page.getByTestId("expense-form");
   await f.getByLabel("Lab", { exact: true }).selectOption({ label: labName });
-  await f.getByLabel("Category").fill("Lab / printing");
+  await f.getByLabel("Category").selectOption("Lab / printing");
   await f.getByLabel("Amount").fill("4000");
   await f.getByLabel("Payment mode").selectOption("UPI");
   await page.getByRole("button", { name: "Save expense" }).click();

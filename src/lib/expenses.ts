@@ -148,15 +148,50 @@ export async function openReceipt(e: Expense): Promise<Res> {
   window.open(url, "_blank", "noopener"); return { ok: true, msg: `Opened ${e.receiptName ?? "the receipt"}` };
 }
 
-/* ───────── categories and payees: typed once, offered from then on ───────── */
-const CAT_KEY = "albumpro.expenseCategories";
-const readCats = (): string[] => { try { const j = JSON.parse(localStorage.getItem(CAT_KEY) ?? "[]"); return Array.isArray(j) ? j.filter((x) => typeof x === "string") : []; } catch { return []; } };
-function rememberCategory(c: string) {
-  const s = c.trim(); if (!s || DEFAULT_CATEGORIES.some((d) => d.toLowerCase() === s.toLowerCase())) return;
-  try { localStorage.setItem(CAT_KEY, JSON.stringify([s, ...readCats().filter((x) => x.toLowerCase() !== s.toLowerCase())].slice(0, 40))); } catch { /* ignore */ }
-}
+/* ───────── categories: built-in list + ones the team named with "Other" (saved for everyone) ───────── */
+export interface SavedCategory { id: string; name: string }
+export const EXPENSE_CATS: SavedCategory[] = persistArray<SavedCategory>("expenseCategories", []);
 const uniq = (xs: (string | undefined)[]) => { const out: string[] = []; for (const x of xs) { const t = x?.trim(); if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t); } return out; };
-export const expenseCategories = () => uniq([...DEFAULT_CATEGORIES, ...readCats(), ...EXPENSES.map((e) => e.category)]);
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Database: the categories saved with "Other → name it". */
+export async function hydrateExpenseCategories() {
+  if (!backendOn || !canManageExpenses()) return;
+  const { data, error } = await (await db()).from("expense_categories").select("id,name").order("name");
+  if (error) throw new Error(error.message);
+  EXPENSE_CATS.splice(0, EXPENSE_CATS.length, ...((data ?? []) as Row[]).map((r) => ({ id: r.id, name: r.name })));
+  notify();
+}
+export const isBuiltInCategory = (c: string) => DEFAULT_CATEGORIES.some((d) => sameName(d, c));
+/** Save a new category for future use (no-op if it already exists). Returns the name as stored. */
+export async function addExpenseCategory(raw: string): Promise<Res & { name?: string }> {
+  const name = raw.replace(/\s+/g, " ").trim();
+  if (!name) return { ok: false, msg: "Type a name for the category" };
+  if (name.length > 60) return { ok: false, msg: "Keep the category under 60 letters" };
+  const have = [...DEFAULT_CATEGORIES, ...EXPENSE_CATS.map((c) => c.name)].find((c) => sameName(c, name));
+  if (have) return { ok: true, msg: `"${have}" is already in the list`, name: have };
+  if (backendOn) {
+    const { data, error } = await (await db()).from("expense_categories").insert({ name }).select("id,name").single();
+    if (error) {
+      if (error.code === "23505") { await hydrateExpenseCategories().catch(() => {}); return { ok: true, msg: `"${name}" is already in the list`, name }; }
+      return { ok: false, msg: error.message };
+    }
+    EXPENSE_CATS.push({ id: (data as Row).id, name: (data as Row).name });
+  } else EXPENSE_CATS.push({ id: `cat-${Date.now().toString(36)}`, name });
+  logAudit({ entity: "expense", entityId: name, action: "create", detail: `New expense category: ${name}` });
+  notify();
+  return { ok: true, msg: `Category "${name}" saved for future use`, name };
+}
+export async function removeExpenseCategory(id: string): Promise<Res> {
+  const c = EXPENSE_CATS.find((x) => x.id === id); if (!c) return { ok: false, msg: "Category not found" };
+  if (backendOn) { const { error } = await (await db()).from("expense_categories").delete().eq("id", id); if (error) return { ok: false, msg: error.message }; }
+  EXPENSE_CATS.splice(EXPENSE_CATS.indexOf(c), 1);
+  logAudit({ entity: "expense", entityId: c.name, action: "delete", detail: `Removed expense category: ${c.name}` });
+  notify();
+  return { ok: true, msg: `Removed "${c.name}" from the list (past expenses keep it)` };
+}
+function rememberCategory(c: string) { if (c.trim() && !isBuiltInCategory(c) && !EXPENSE_CATS.some((x) => sameName(x.name, c))) void addExpenseCategory(c); }
+/** Built-in categories ("Other" last), then saved ones, then any used on past expenses. */
+export const expenseCategories = () => uniq([...DEFAULT_CATEGORIES.filter((c) => c !== "Other"), ...EXPENSE_CATS.map((c) => c.name).sort((a, b) => a.localeCompare(b)), ...EXPENSES.map((e) => e.category), "Other"]);
 export const knownPayees = () => uniq(EXPENSES.map((e) => e.payee));
 
 /* ───────── totals ───────── */
