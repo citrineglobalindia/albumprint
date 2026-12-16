@@ -79,8 +79,8 @@ test("an order with several albums keeps progress per album on the order page", 
   await ed.getByLabel("design status").selectOption("done");
   await ed.getByRole("button", { name: "Update" }).click();
   await expect(t.getByTestId("cell-2-design")).toContainText("20 / 20");
-  await expect(t.getByTestId("cell-2-design")).toContainText("Done");
-  await expect(t.getByTestId("cell-1-design")).not.toContainText("Done");
+  await expect(t.getByTestId("status-2-design")).toHaveValue("done");
+  await expect(t.getByTestId("status-1-design")).not.toHaveValue("done");
   await expect(t).toContainText("1/3 done");
   await page.reload();
   await expect(page.getByTestId("album-progress").getByTestId("cell-2-design")).toContainText("20 / 20");
@@ -104,7 +104,7 @@ test("albums: assign the grader per album; when every album is graded the order 
     const ed = page.getByTestId(`progress-grading-album-${k}`);
     await ed.getByLabel("grading status").selectOption("done");
     await ed.getByRole("button", { name: "Update" }).click();
-    await expect(t.getByTestId(`cell-${k}-grading`)).toContainText("Done");
+    await expect(t.getByTestId(`status-${k}-grading`)).toHaveValue("done");
   }
   await expect(page.getByText(`All albums done — ${code} moved to Admin Approval`).first()).toBeVisible();
   await expect(page.getByTestId("step-admin_approval")).toHaveAttribute("data-state", "current");
@@ -157,7 +157,7 @@ test("album-wise process: assign at order taking → graded → admin approves �
     const ed = page.getByTestId(`progress-${dept}-album-${k}`);
     await ed.getByLabel(`${dept} status`).selectOption(status);
     await ed.getByRole("button", { name: "Update" }).click();
-    await expect(t.getByTestId(`cell-${k}-${dept}`)).toContainText(status === "done" ? "Done" : "Client approved");
+    await expect(t.getByTestId(`status-${k}-${dept}`)).toHaveValue(status);
   };
   await page.getByRole("button", { name: "Move to Files Received" }).click();
   await page.getByRole("button", { name: "Move to Colour Grading" }).click();
@@ -216,7 +216,7 @@ test("Orders list: each album of a multi-album order on its own line with gradin
   await t.getByTestId("cell-1-grading").click();
   const ed = page.getByTestId("progress-grading-album-1");
   await ed.getByLabel("grading status").selectOption("done"); await ed.getByRole("button", { name: "Update" }).click();
-  await expect(t.getByTestId("cell-1-grading")).toContainText("Done");
+  await expect(t.getByTestId("status-1-grading")).toHaveValue("done");
   await page.goto("/design-orders");
   await expect(page.getByTestId(`order-album-${code}-1`)).toContainText("Engagement");
   await expect(page.getByTestId(`order-album-${code}-1`)).toContainText("Done");
@@ -288,4 +288,22 @@ test("colour grading table: quick '+ photos' Add right in the row; the last phot
   await expect(page.getByText(`All 300 photos graded — ${code} sent to the admin for approval`).first()).toBeVisible();
   await page.goto(`/orders/${code}`);
   await expect(page.getByTestId("step-admin_approval")).toHaveAttribute("data-state", "current");
+});
+
+test("admin updates an album's design status directly in the table, and the next-step button moves it on", async ({ page }) => {
+  await seedRole(page, "admin");
+  const code = (await buildOrder(page, { albums: [{ name: "Wedding" }], finalize: true }))!;
+  await page.goto(`/orders/${code}`);
+  const t = page.getByTestId("album-progress");
+  const st = t.getByTestId("status-1-design");
+  await st.selectOption("waiting_files");                                         // straight from the table, no editor needed
+  await expect(st).toHaveValue("waiting_files");
+  await expect(page.getByText("Wedding · Designing: Waiting for files").first()).toBeVisible();
+  await t.getByTestId("next-1-design").click();                                    // Mark done
+  await expect(st).toHaveValue("done");
+  await t.getByTestId("next-1-design").click();                                    // → Client approved
+  await expect(st).toHaveValue("client_approved");
+  await expect(t.getByTestId("next-1-design")).toHaveCount(0);
+  await t.getByTestId("status-1-grading").selectOption("working");
+  await expect(t.getByTestId("next-1-grading")).toHaveText("Mark done");
 });

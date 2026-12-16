@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { PackageCheck, Pencil, Send } from "lucide-react";
+import { ArrowRight, PackageCheck, Pencil, Send } from "lucide-react";
 import { Pill, cx } from "./ui";
 import { JobProgress } from "./JobProgress";
 import { useStore } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import type { Order } from "../lib/data";
 import { advanceAfter, albumStatus, loadMods, people, personLabel, pickFor } from "../lib/albumFlow";
-import { WORK_STATUS, assignAlbum, canUpdate, photosGiven, progressOf, statusLabel, type Dept } from "../lib/jobProgress";
+import { WORK_STATUS, assignAlbum, canUpdate, photosGiven, progressOf, saveProgress, statusLabel, statusesFor, type Dept, type WorkStatus } from "../lib/jobProgress";
 import { LABS, LAB_STATUS_LABEL, albumLab, canMoveLabWork, labName, setAlbumLab, setLabStatus } from "../lib/labs";
 
 // Per-album progress on an order with several albums: each album keeps its own assignee, count and status per department
@@ -19,6 +19,15 @@ const COLS: { dept: Dept; label: string; count?: string; assign?: boolean }[] = 
   { dept: "qc", label: "QC" },
   { dept: "delivery", label: "Delivery" },
 ];
+const TONE_CLS: Record<string, string> = { slate: "border-line bg-slate-50 text-slate-700", blue: "border-sky-300 bg-sky-50 text-sky-800", amber: "border-amber-300 bg-amber-50 text-amber-800",
+  indigo: "border-indigo-300 bg-indigo-50 text-indigo-800", orange: "border-orange-300 bg-orange-50 text-orange-800", green: "border-emerald-300 bg-emerald-50 text-emerald-800" };
+/** The one-click next step for a department's work: start → done → (designing) client approved. */
+function nextStatus(dept: Dept, cur?: WorkStatus): { key: WorkStatus; label: string; button: string } | null {
+  if (!cur || cur === "not_started") return { key: "working", label: "Working on it", button: "Start" };
+  if (cur === "done") return dept === "design" ? { key: "client_approved", label: "Client approved", button: "Client approved" } : null;
+  if (cur === "client_approved") return null;
+  return { key: "done", label: "Done", button: "Mark done" };
+}
 export function AlbumProgress({ o, only, onDone }: { o: Order; only?: Dept[]; onDone: (m: string, ok: boolean) => void }) {
   useStore();
   const { role } = useAuth();
@@ -66,12 +75,27 @@ export function AlbumProgress({ o, only, onDone }: { o: Order; only?: Dept[]; on
                         {p?.assigneeId && !staff.some((s) => s.id === p.assigneeId) && <option value={p.assigneeId}>{p.assignee ?? "Former staff"}</option>}
                       </select>
                     : <div className="mb-1 text-xs text-sub" data-testid={`assignee-${k}-${c.dept}`}>{p?.assignee ? <>With <b className="text-ink">{p.assignee}</b></> : "Not assigned"}</div>)}
+                  {canUpdate(c.dept) ? (() => { const st = albumStatus(o, c.dept, k); const nx = nextStatus(c.dept, st.status); return (
+                    <div className="space-y-1">
+                      <select aria-label={`${c.label} status for ${name}`} data-testid={`status-${k}-${c.dept}`} value={st.derived ? "" : st.status ?? ""}
+                        onChange={(e) => run(c.dept, saveProgress(o.id, c.dept, { status: (e.target.value || null) as WorkStatus | null }, k).then((r) => (r.ok ? { ok: true, msg: `${name} · ${c.label}: ${statusLabel(e.target.value as WorkStatus) || "status cleared"}` } : r)))}
+                        className={cx("h-7 w-full max-w-[230px] rounded-md border px-1.5 text-xs font-semibold", st.status ? TONE_CLS[WORK_STATUS.find((x) => x.key === st.status)?.tone ?? "slate"] : "border-line text-sub")}>
+                        <option value="">{st.derived && st.status ? `${statusLabel(st.status)} (by stage)` : "Set status…"}</option>
+                        {statusesFor(c.dept).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                      </select>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {nx && <button type="button" data-testid={`next-${k}-${c.dept}`} onClick={() => run(c.dept, saveProgress(o.id, c.dept, { status: nx.key }, k).then((r) => (r.ok ? { ok: true, msg: `${name} · ${c.label}: ${nx.label}` } : r)))}
+                          className="inline-flex h-6 items-center gap-1 rounded-md bg-brand px-2 text-[11px] font-bold text-white hover:bg-brand-dark"><ArrowRight className="size-3" />{nx.button}</button>}
+                        <button type="button" onClick={() => setSel(active ? null : { album: k, dept: c.dept })} aria-label={`${name} ${c.label}`} data-testid={`cell-${k}-${c.dept}`}
+                          className={cx("inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold hover:bg-brand-soft/50", active ? "border-brand bg-brand-soft/40" : "border-line text-sub")}>
+                          <Pencil className="size-3" />{p?.count != null && c.count ? `${p.count}${of ? ` / ${of}` : ""}` : "Details"}</button>
+                      </div>
+                    </div>); })() : (
                   <button type="button" onClick={() => setSel(active ? null : { album: k, dept: c.dept })} aria-label={`${name} ${c.label}`} data-testid={`cell-${k}-${c.dept}`}
                     className={cx("w-full rounded-lg border px-2 py-1.5 text-left hover:bg-brand-soft/50", active ? "border-brand bg-brand-soft/40" : "border-transparent")}>
                     {p?.count != null && c.count && <div className="text-xs font-semibold">{p.count}{of ? ` / ${of}` : ""}</div>}
-                    {(() => { const st = albumStatus(o, c.dept, k).status; return st ? <Pill tone={WORK_STATUS.find((x) => x.key === st)?.tone ?? "slate"}>{statusLabel(st)}</Pill> : null; })()}
-                    {!albumStatus(o, c.dept, k).status && p?.count == null && <span className="inline-flex items-center gap-1 text-xs text-sub">{canUpdate(c.dept) ? <><Pencil className="size-3" />Update</> : "—"}</span>}
-                  </button>
+                    {(() => { const st = albumStatus(o, c.dept, k).status; return st ? <Pill tone={WORK_STATUS.find((x) => x.key === st)?.tone ?? "slate"}>{statusLabel(st)}</Pill> : <span className="text-xs text-sub">—</span>; })()}
+                  </button>)}
                 </td>); })}
               {showLab && <td className="py-2 pr-3 align-top" data-testid={`lab-cell-${k}`}>
                 <select aria-label={`Lab for ${name}`} disabled={!moveLab} className="mb-1 h-7 w-full max-w-[170px] rounded-md border border-line px-1.5 text-xs" value={al?.labId ?? ""} onChange={(e) => run("printing", setAlbumLab(o.id, k, e.target.value || undefined))}>
